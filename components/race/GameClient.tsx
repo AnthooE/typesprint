@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getRandomQuote, type Quote } from "@/lib/quotes";
 import { useTypingEngine } from "@/lib/typing/useTypingEngine";
 import {
@@ -12,8 +12,15 @@ import { PLAYER_COLOR, BOT_COLORS, type RacerVisual } from "@/lib/typing/racers"
 import { TextDisplay } from "@/components/race/TextDisplay";
 import { RaceTrack } from "@/components/race/RaceTrack";
 import { StatsBar } from "@/components/race/StatsBar";
-import { ResultsScreen, type RankedRacer } from "@/components/race/ResultsScreen";
+import {
+  ResultsScreen,
+  type RankedRacer,
+  type SubmissionStatus,
+} from "@/components/race/ResultsScreen";
 import { BotConfigPanel } from "@/components/race/BotConfigPanel";
+import { submitTestResult } from "@/lib/race/submitTestResult";
+
+export type CurrentUser = { id: string; handle: string } | null;
 
 const INITIAL_BOTS: BotConfig[] = [
   { id: "bot-60", label: "Bot 60", speedMpm: 60, enabled: true },
@@ -21,16 +28,54 @@ const INITIAL_BOTS: BotConfig[] = [
   { id: "bot-120", label: "Bot 120", speedMpm: 120, enabled: true },
 ];
 
-export function GameClient() {
+export function GameClient({ user }: { user: CurrentUser }) {
   // GameClient is only ever mounted client-side (see app/page.tsx, which
   // loads it with ssr:false), so picking a random quote synchronously here
   // never has a server-rendered value to mismatch during hydration.
   const [quote, setQuote] = useState<Quote>(() => getRandomQuote());
   const [bots, setBots] = useState<BotConfig[]>(INITIAL_BOTS);
+  const [submissionStatus, setSubmissionStatus] = useState<SubmissionStatus>(null);
+  const submittedForRef = useRef<number | null>(null);
 
   const text = quote.content;
   const engine = useTypingEngine(text);
   const botStates = useBotRunners(bots, text.length, engine.status === "racing");
+
+  useEffect(() => {
+    if (engine.status !== "finished") return;
+    if (engine.startedAt === null || engine.finishedAt === null) return;
+    if (submittedForRef.current === engine.finishedAt) return;
+    submittedForRef.current = engine.finishedAt;
+
+    if (!user) {
+      // Bounce through a microtask: setState must not happen synchronously
+      // in the effect body (react-hooks/set-state-in-effect).
+      Promise.resolve().then(() => setSubmissionStatus("anonymous"));
+      return;
+    }
+
+    submitTestResult({
+      quoteId: quote.id,
+      startedAt: engine.startedAt,
+      finishedAt: engine.finishedAt,
+      typed: engine.typed,
+      keystrokes: engine.keystrokes,
+      backspaceCount: engine.backspaceCount,
+    }).then((result) => {
+      setSubmissionStatus(
+        result.success ? (result.isPersonalBest ? "best" : "saved") : "error"
+      );
+    });
+  }, [
+    engine.status,
+    engine.startedAt,
+    engine.finishedAt,
+    engine.typed,
+    engine.keystrokes,
+    engine.backspaceCount,
+    user,
+    quote.id,
+  ]);
 
   const handleToggleBot = (id: string) => {
     if (engine.status !== "idle") return;
@@ -41,11 +86,15 @@ export function GameClient() {
 
   const handleNewText = () => {
     setQuote(getRandomQuote(quote.id));
+    setSubmissionStatus(null);
+    submittedForRef.current = null;
     engine.reset();
   };
 
   const handleReplay = () => {
     setQuote(getRandomQuote(quote.id));
+    setSubmissionStatus(null);
+    submittedForRef.current = null;
     engine.reset();
   };
 
@@ -147,6 +196,7 @@ export function GameClient() {
           <ResultsScreen
             stats={engine.liveStats}
             ranking={ranking}
+            submission={submissionStatus}
             onReplay={handleReplay}
           />
         )}

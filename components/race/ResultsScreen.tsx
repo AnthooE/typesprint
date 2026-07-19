@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { RaceStats } from "@/lib/typing/engine";
 
 export interface RankedRacer {
@@ -8,9 +9,12 @@ export interface RankedRacer {
   timeMs: number;
 }
 
+export type SubmissionStatus = "anonymous" | "saved" | "best" | "error" | null;
+
 interface ResultsScreenProps {
   stats: RaceStats;
   ranking: RankedRacer[];
+  submission: SubmissionStatus;
   onReplay: () => void;
 }
 
@@ -19,7 +23,7 @@ function formatDuration(ms: number): string {
   return `${(ms / 1000).toFixed(1)} s`;
 }
 
-export function ResultsScreen({ stats, ranking, onReplay }: ResultsScreenProps) {
+export function ResultsScreen({ stats, ranking, submission, onReplay }: ResultsScreenProps) {
   const playerPlace = ranking.findIndex((r) => r.isPlayer) + 1;
 
   return (
@@ -30,6 +34,23 @@ export function ResultsScreen({ stats, ranking, onReplay }: ResultsScreenProps) 
           {playerPlace === 1 ? "Victoire !" : `${playerPlace}e place`}
         </h2>
       </div>
+
+      {submission === "best" && (
+        <p className="rounded-lg bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
+          Nouveau record personnel sur cette citation !
+        </p>
+      )}
+      {submission === "anonymous" && (
+        <p className="text-sm text-zinc-500">
+          <Link href="/signup" className="font-medium text-blue-600 dark:text-blue-400">
+            Créez un compte
+          </Link>{" "}
+          pour enregistrer vos résultats et grimper au classement.
+        </p>
+      )}
+      {submission === "error" && (
+        <p className="text-sm text-zinc-400">Résultat non enregistré.</p>
+      )}
 
       <div className="grid grid-cols-3 gap-4">
         <StatBlock label="WPM" value={Math.round(stats.wpm)} />
