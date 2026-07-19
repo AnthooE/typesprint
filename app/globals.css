@@ -24,3 +24,67 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* --- Runner animation: single running cycle, cross-fading two gait poses --- */
+.runner-frame-b {
+  opacity: 0;
+}
+
+.runner-moving .runner-frame-a {
+  animation: runner-frame-a 0.32s steps(1, end) infinite;
+}
+
+.runner-moving .runner-frame-b {
+  animation: runner-frame-b 0.32s steps(1, end) infinite;
+}
+
+.runner-moving {
+  animation: runner-bounce 0.32s ease-in-out infinite;
+}
+
+@keyframes runner-frame-a {
+  0%,
+  49.99% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes runner-frame-b {
+  0%,
+  49.99% {
+    opacity: 0;
+  }
+  50%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes runner-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+/* --- Typing caret --- */
+@keyframes caret-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+.typing-caret {
+  animation: caret-blink 1s step-end infinite;
+}
