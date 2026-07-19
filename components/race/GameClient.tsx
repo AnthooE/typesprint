@@ -18,6 +18,7 @@ import {
   type SubmissionStatus,
 } from "@/components/race/ResultsScreen";
 import { BotConfigPanel } from "@/components/race/BotConfigPanel";
+import { RaceControls } from "@/components/race/RaceControls";
 import { submitTestResult } from "@/lib/race/submitTestResult";
 
 export type CurrentUser = { id: string; handle: string } | null;
@@ -154,30 +155,21 @@ export function GameClient({ user }: { user: CurrentUser }) {
   return (
     <div className="min-h-full flex-1 bg-zinc-50 dark:bg-black">
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-10">
-        <header className="flex items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold">TypeSprint</h1>
-            <p className="text-sm text-zinc-500">
-              Tapez le texte pour faire avancer votre coureur.
-            </p>
-          </div>
-          {engine.status === "idle" && (
-            <button
-              onClick={handleNextText}
-              className="shrink-0 rounded-full border border-zinc-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-            >
-              Nouveau texte
-            </button>
-          )}
+        <header>
+          <h1 className="text-2xl font-bold">TypeSprint</h1>
+          <p className="text-sm text-zinc-500">
+            Tapez le texte pour faire avancer votre coureur.
+          </p>
         </header>
 
         <RaceTrack racers={racers} />
 
         <StatsBar stats={engine.liveStats} />
 
-        {/* Always mounted (even once finished) so the input keeps keyboard
-            focus and "Rejouer" stays exactly one Tab away — no click
-            needed to restart. */}
+        {/* Always mounted (idle, racing, or finished) so the input keeps
+            keyboard focus and the restart controls stay exactly one Tab
+            away at any point in the race — no need to finish (or even
+            click) to bail out of a bad run or skip a boring text. */}
         <TextDisplay
           text={text}
           typed={engine.typed}
@@ -186,9 +178,14 @@ export function GameClient({ user }: { user: CurrentUser }) {
           onChangeValue={engine.handleChange}
           resetToken={resetToken}
         />
-        <p className="text-sm text-zinc-500">
-          {quote.author} — {quote.source}
-        </p>
+
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-sm text-zinc-500">
+            {quote.author} — {quote.source}
+          </p>
+          <RaceControls onRestart={handleReplaySameText} onNextText={handleNextText} />
+        </div>
+
         {engine.status === "idle" && (
           <p className="text-sm text-zinc-400">
             Cliquez dans le texte et commencez à taper pour démarrer la
@@ -201,8 +198,6 @@ export function GameClient({ user }: { user: CurrentUser }) {
             stats={engine.liveStats}
             ranking={ranking}
             submission={submissionStatus}
-            onReplay={handleReplaySameText}
-            onNextText={handleNextText}
           />
         )}
 

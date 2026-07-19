@@ -15,8 +15,6 @@ interface ResultsScreenProps {
   stats: RaceStats;
   ranking: RankedRacer[];
   submission: SubmissionStatus;
-  onReplay: () => void;
-  onNextText: () => void;
 }
 
 function formatDuration(ms: number): string {
@@ -24,13 +22,7 @@ function formatDuration(ms: number): string {
   return `${(ms / 1000).toFixed(1)} s`;
 }
 
-export function ResultsScreen({
-  stats,
-  ranking,
-  submission,
-  onReplay,
-  onNextText,
-}: ResultsScreenProps) {
+export function ResultsScreen({ stats, ranking, submission }: ResultsScreenProps) {
   const playerPlace = ranking.findIndex((r) => r.isPlayer) + 1;
 
   return (
@@ -91,21 +83,6 @@ export function ResultsScreen({
           </li>
         ))}
       </ol>
-
-      <div className="flex gap-3">
-        <button
-          onClick={onReplay}
-          className="rounded-full bg-blue-600 px-6 py-2.5 font-medium text-white transition-colors hover:bg-blue-700"
-        >
-          Rejouer
-        </button>
-        <button
-          onClick={onNextText}
-          className="rounded-full border border-zinc-300 px-6 py-2.5 font-medium transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-        >
-          Texte suivant
-        </button>
-      </div>
     </div>
   );
 }
