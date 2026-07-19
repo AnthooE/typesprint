@@ -30,6 +30,17 @@ export function getCharStatuses(target: string, typed: string): CharStatus[] {
 }
 
 /**
+ * TypeRacer/KeyHero-style completion: reaching the target length isn't
+ * enough, every character has to be correct. Typing itself is never
+ * blocked mid-race — this only gates when the race is allowed to end, so
+ * a mistake has to be backspaced and fixed before the run can finish.
+ */
+export function isComplete(target: string, typed: string): boolean {
+  if (target.length === 0 || typed.length !== target.length) return false;
+  return getCharStatuses(target, typed).every((status) => status === "correct");
+}
+
+/**
  * Standard typing-test math: WPM assumes a "word" is 5 characters.
  * - wpm counts only characters currently correct in the typed prefix.
  * - rawWpm counts every typed character regardless of correctness.

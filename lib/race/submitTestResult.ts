@@ -2,7 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth/session";
-import { computeStats, type Keystroke } from "@/lib/typing/engine";
+import { computeStats, isComplete, type Keystroke } from "@/lib/typing/engine";
 import { computeConsistency, computeBurstWpm } from "@/lib/typing/stats";
 import { TestMode } from "@/lib/generated/prisma/client";
 
@@ -49,7 +49,10 @@ export async function submitTestResult(input: SubmitTestInput): Promise<SubmitTe
   if (durationMs <= 0) {
     return { success: false, error: "Durée de course invalide." };
   }
-  if (input.typed.length !== quote.content.length) {
+  // Same rule the client enforces to allow finishing at all (TypeRacer/
+  // KeyHero-style: exact match required, not just the right length) — the
+  // server re-checks it instead of trusting the client's "I'm done".
+  if (!isComplete(quote.content, input.typed)) {
     return { success: false, error: "Course non terminée." };
   }
 

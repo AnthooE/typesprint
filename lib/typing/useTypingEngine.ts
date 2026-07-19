@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   computeStats,
   getCharStatuses,
+  isComplete,
   normalizeChar,
   type CharStatus,
   type Keystroke,
@@ -77,7 +78,10 @@ export function useTypingEngine(target: string) {
       setTyped(value);
       setNow(changeTime);
 
-      if (value.length === target.length && target.length > 0) {
+      // Reaching the target length isn't enough — every character has to
+      // be correct (TypeRacer/KeyHero-style), so an uncorrected mistake
+      // keeps the race open until it's fixed.
+      if (isComplete(target, value)) {
         setStatus("finished");
         setFinishedAt(changeTime);
       }
