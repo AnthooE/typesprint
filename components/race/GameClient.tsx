@@ -35,6 +35,7 @@ export function GameClient({ user }: { user: CurrentUser }) {
   const [quote, setQuote] = useState<Quote>(() => getRandomQuote());
   const [bots, setBots] = useState<BotConfig[]>(INITIAL_BOTS);
   const [submissionStatus, setSubmissionStatus] = useState<SubmissionStatus>(null);
+  const [resetToken, setResetToken] = useState(0);
   const submittedForRef = useRef<number | null>(null);
 
   const text = quote.content;
@@ -84,17 +85,18 @@ export function GameClient({ user }: { user: CurrentUser }) {
     );
   };
 
-  const handleNewText = () => {
+  const handleNextText = () => {
     setQuote(getRandomQuote(quote.id));
     setSubmissionStatus(null);
     submittedForRef.current = null;
+    setResetToken((t) => t + 1);
     engine.reset();
   };
 
-  const handleReplay = () => {
-    setQuote(getRandomQuote(quote.id));
+  const handleReplaySameText = () => {
     setSubmissionStatus(null);
     submittedForRef.current = null;
+    setResetToken((t) => t + 1);
     engine.reset();
   };
 
@@ -161,7 +163,7 @@ export function GameClient({ user }: { user: CurrentUser }) {
           </div>
           {engine.status === "idle" && (
             <button
-              onClick={handleNewText}
+              onClick={handleNextText}
               className="shrink-0 rounded-full border border-zinc-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
             >
               Nouveau texte
@@ -173,31 +175,34 @@ export function GameClient({ user }: { user: CurrentUser }) {
 
         <StatsBar stats={engine.liveStats} />
 
-        {engine.status !== "finished" ? (
-          <>
-            <TextDisplay
-              text={text}
-              typed={engine.typed}
-              charStatuses={engine.charStatuses}
-              disabled={false}
-              onChangeValue={engine.handleChange}
-            />
-            <p className="text-sm text-zinc-500">
-              {quote.author} — {quote.source}
-            </p>
-            {engine.status === "idle" && (
-              <p className="text-sm text-zinc-400">
-                Cliquez dans le texte et commencez à taper pour démarrer la
-                course.
-              </p>
-            )}
-          </>
-        ) : (
+        {/* Always mounted (even once finished) so the input keeps keyboard
+            focus and "Rejouer" stays exactly one Tab away — no click
+            needed to restart. */}
+        <TextDisplay
+          text={text}
+          typed={engine.typed}
+          charStatuses={engine.charStatuses}
+          disabled={false}
+          onChangeValue={engine.handleChange}
+          resetToken={resetToken}
+        />
+        <p className="text-sm text-zinc-500">
+          {quote.author} — {quote.source}
+        </p>
+        {engine.status === "idle" && (
+          <p className="text-sm text-zinc-400">
+            Cliquez dans le texte et commencez à taper pour démarrer la
+            course.
+          </p>
+        )}
+
+        {engine.status === "finished" && (
           <ResultsScreen
             stats={engine.liveStats}
             ranking={ranking}
             submission={submissionStatus}
-            onReplay={handleReplay}
+            onReplay={handleReplaySameText}
+            onNextText={handleNextText}
           />
         )}
 

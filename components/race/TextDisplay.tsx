@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CharStatus } from "@/lib/typing/engine";
 
 interface TextDisplayProps {
@@ -9,6 +9,10 @@ interface TextDisplayProps {
   charStatuses: CharStatus[];
   disabled: boolean;
   onChangeValue: (value: string) => void;
+  /** Bump this on every reset (replay or next text) to refocus the input —
+   * the Rejouer/Texte suivant buttons unmount once the race goes back to
+   * idle, which drops focus to <body> otherwise. */
+  resetToken: number;
 }
 
 export function TextDisplay({
@@ -17,12 +21,14 @@ export function TextDisplay({
   charStatuses,
   disabled,
   onChangeValue,
+  resetToken,
 }: TextDisplayProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [capsLockOn, setCapsLockOn] = useState(false);
 
   useEffect(() => {
     if (!disabled) inputRef.current?.focus();
-  }, [disabled]);
+  }, [disabled, resetToken]);
 
   // Typing tests only ever append/backspace at the end of the string, so we
   // pin the native cursor there to keep the append-only keystroke diffing
@@ -36,6 +42,11 @@ export function TextDisplay({
       className="relative cursor-text rounded-xl border border-zinc-200 bg-white p-6 font-mono text-xl leading-relaxed tracking-wide select-none dark:border-zinc-800 dark:bg-zinc-900"
       onClick={() => inputRef.current?.focus()}
     >
+      {capsLockOn && (
+        <span className="absolute right-3 top-3 rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
+          Verr. Maj. activé
+        </span>
+      )}
       <p aria-hidden="true" className="whitespace-pre-wrap break-words">
         {text.split("").map((char, i) => {
           const status = charStatuses[i];
@@ -82,10 +93,12 @@ export function TextDisplay({
           e.currentTarget.focus();
         }}
         onKeyDown={(e) => {
+          setCapsLockOn(e.getModifierState("CapsLock"));
           if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
             e.preventDefault();
           }
         }}
+        onKeyUp={(e) => setCapsLockOn(e.getModifierState("CapsLock"))}
         disabled={disabled}
         autoFocus
         autoComplete="off"
