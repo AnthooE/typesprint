@@ -1,0 +1,147 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum Role {
+  USER
+  MOD
+  ADMIN
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  handle       String   @unique
+  // Nullable on purpose: keeps the door open for a future OAuth-only
+  // account (SSO) without a schema migration.
+  passwordHash String?
+  role         Role     @default(USER)
+  createdAt    DateTime @default(now())
+
+  sessions            Session[]
+  tests               Test[]
+  leaderboardEntries  Leaderboard[]
+  quoteSubmissions    QuoteSubmission[] @relation("SubmittedBy")
+  reviewedSubmissions QuoteSubmission[] @relation("ReviewedBy")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+enum QuoteDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+// Mirrors lib/quotes.ts (same ids) so Test/Leaderboard rows can reference
+// a quote by id. lib/quotes.ts stays the source of truth for what the game
+// actually plays; this table exists for referential integrity + future
+// admin-approved submissions. Kept in sync via prisma/seed.ts.
+model Quote {
+  id         String          @id
+  lang       String          @default("fr")
+  author     String
+  title      String?
+  source     String
+  license    String          @default("public-domain")
+  content    String
+  difficulty QuoteDifficulty
+  createdAt  DateTime        @default(now())
+
+  tests              Test[]
+  leaderboardEntries Leaderboard[]
+}
+
+enum TestMode {
+  QUOTE
+  TIME
+  WORDS
+}
+
+model Test {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quoteId   String?
+  quote     Quote?   @relation(fields: [quoteId], references: [id])
+  mode      TestMode @default(QUOTE)
+  layout    String   @default("azerty")
+
+  startedAt  DateTime
+  endedAt    DateTime
+  durationMs Int
+
+  wpm          Float
+  rawWpm       Float
+  accuracy     Float
+  consistency  Float?
+  burstWpm     Float?
+  backspacePct Float?
+
+  errors Json?
+  splits Json?
+  flags  Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([quoteId])
+}
+
+// Best score per user per quote/mode — one row is a personal best, not
+// every attempt, so the leaderboard query stays a simple ORDER BY.
+model Leaderboard {
+  id        String   @id @default(cuid())
+  quoteId   String
+  quote     Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mode      TestMode
+  wpm       Float
+  accuracy  Float
+  createdAt DateTime @default(now())
+
+  @@unique([quoteId, userId, mode])
+  @@index([quoteId, mode])
+}
+
+enum SubmissionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Schema only for Jalon 2 — no submission form or moderation UI yet.
+model QuoteSubmission {
+  id      String @id @default(cuid())
+  content String
+  author  String
+  source  String
+  lang    String @default("fr")
+
+  status SubmissionStatus @default(PENDING)
+
+  submittedById String
+  submittedBy   User    @relation("SubmittedBy", fields: [submittedById], references: [id])
+  reviewedById  String?
+  reviewedBy    User?   @relation("ReviewedBy", fields: [reviewedById], references: [id])
+
+  createdAt  DateTime  @default(now())
+  reviewedAt DateTime?
+}
