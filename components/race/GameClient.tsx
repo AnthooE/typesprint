@@ -1,0 +1,158 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { getRandomQuote, type Quote } from "@/lib/quotes";
+import { useTypingEngine } from "@/lib/typing/useTypingEngine";
+import {
+  useBotRunners,
+  estimateBotFinishMs,
+  type BotConfig,
+} from "@/lib/typing/useBotRunners";
+import { PLAYER_COLOR, BOT_COLORS, type RacerVisual } from "@/lib/typing/racers";
+import { TextDisplay } from "@/components/race/TextDisplay";
+import { RaceTrack } from "@/components/race/RaceTrack";
+import { StatsBar } from "@/components/race/StatsBar";
+import { ResultsScreen, type RankedRacer } from "@/components/race/ResultsScreen";
+import { BotConfigPanel } from "@/components/race/BotConfigPanel";
+
+const INITIAL_BOTS: BotConfig[] = [
+  { id: "bot-60", label: "Bot 60", speedMpm: 60, enabled: true },
+  { id: "bot-90", label: "Bot 90", speedMpm: 90, enabled: true },
+  { id: "bot-120", label: "Bot 120", speedMpm: 120, enabled: true },
+];
+
+export function GameClient() {
+  // GameClient is only ever mounted client-side (see app/page.tsx, which
+  // loads it with ssr:false), so picking a random quote synchronously here
+  // never has a server-rendered value to mismatch during hydration.
+  const [quote, setQuote] = useState<Quote>(() => getRandomQuote());
+  const [bots, setBots] = useState<BotConfig[]>(INITIAL_BOTS);
+
+  const text = quote.content;
+  const engine = useTypingEngine(text);
+  const botStates = useBotRunners(bots, text.length, engine.status === "racing");
+
+  const handleToggleBot = (id: string) => {
+    if (engine.status !== "idle") return;
+    setBots((prev) =>
+      prev.map((b) => (b.id === id ? { ...b, enabled: !b.enabled } : b))
+    );
+  };
+
+  const handleNewText = () => {
+    setQuote(getRandomQuote(quote.id));
+    engine.reset();
+  };
+
+  const handleReplay = () => {
+    setQuote(getRandomQuote(quote.id));
+    engine.reset();
+  };
+
+  const racers: RacerVisual[] = useMemo(() => {
+    const player: RacerVisual = {
+      id: "player",
+      label: "Vous",
+      color: PLAYER_COLOR,
+      progress: engine.progress,
+      isPlayer: true,
+      moving: engine.status === "racing",
+    };
+    const botRacers: RacerVisual[] = botStates
+      .filter((b) => bots.find((cfg) => cfg.id === b.id)?.enabled)
+      .map((b, i) => ({
+        id: b.id,
+        label: b.label,
+        color: BOT_COLORS[i % BOT_COLORS.length],
+        progress: b.progress,
+        isPlayer: false,
+        moving: engine.status === "racing" && !b.finished,
+      }));
+    return [player, ...botRacers];
+  }, [engine.progress, engine.status, botStates, bots]);
+
+  const ranking: RankedRacer[] = useMemo(() => {
+    if (
+      engine.status !== "finished" ||
+      engine.startedAt === null ||
+      engine.finishedAt === null
+    ) {
+      return [];
+    }
+    const playerTimeMs = engine.finishedAt - engine.startedAt;
+    const enabledBots = bots.filter((b) => b.enabled);
+    const items: RankedRacer[] = [
+      {
+        id: "player",
+        label: "Vous",
+        color: PLAYER_COLOR,
+        isPlayer: true,
+        timeMs: playerTimeMs,
+      },
+      ...enabledBots.map((bot, i) => ({
+        id: bot.id,
+        label: bot.label,
+        color: BOT_COLORS[i % BOT_COLORS.length],
+        isPlayer: false,
+        timeMs: estimateBotFinishMs(bot, text.length),
+      })),
+    ];
+    return items.sort((a, b) => a.timeMs - b.timeMs);
+  }, [engine.status, engine.startedAt, engine.finishedAt, bots, text.length]);
+
+  return (
+    <div className="min-h-full flex-1 bg-zinc-50 dark:bg-black">
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-10">
+        <header className="flex items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold">TypeSprint</h1>
+            <p className="text-sm text-zinc-500">
+              Tapez le texte pour faire avancer votre coureur.
+            </p>
+          </div>
+          {engine.status === "idle" && (
+            <button
+              onClick={handleNewText}
+              className="shrink-0 rounded-full border border-zinc-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+            >
+              Nouveau texte
+            </button>
+          )}
+        </header>
+
+        <RaceTrack racers={racers} />
+
+        <StatsBar stats={engine.liveStats} />
+
+        {engine.status !== "finished" ? (
+          <>
+            <TextDisplay
+              text={text}
+              typed={engine.typed}
+              charStatuses={engine.charStatuses}
+              disabled={false}
+              onChangeValue={engine.handleChange}
+            />
+            <p className="text-sm text-zinc-500">
+              {quote.author} — {quote.source}
+            </p>
+            {engine.status === "idle" && (
+              <p className="text-sm text-zinc-400">
+                Cliquez dans le texte et commencez à taper pour démarrer la
+                course.
+              </p>
+            )}
+          </>
+        ) : (
+          <ResultsScreen
+            stats={engine.liveStats}
+            ranking={ranking}
+            onReplay={handleReplay}
+          />
+        )}
+
+        <BotConfigPanel bots={bots} onToggle={handleToggleBot} />
+      </main>
+    </div>
+  );
+}
